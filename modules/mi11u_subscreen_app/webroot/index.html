@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>背屏应用管理</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--card2:#1c2330;--line:#2a3341;--txt:#e6edf3;--sub:#8b98a9;--accent:#3b82f6;--accent2:#8b5cf6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif}
+body{padding-bottom:26px}
+header{padding:22px 18px 16px;background:linear-gradient(135deg,#16233b 0%,#1b1b3a 60%,#2a1840 100%);border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:21px;font-weight:700;letter-spacing:.5px}
+.sub{margin-top:5px;font-size:12px;color:#9fb0c8}
+h2{font-size:13px;color:var(--sub);font-weight:600;margin:20px 16px 8px;letter-spacing:.4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:10px 14px;padding:14px}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:3px 0}
+.kv .k{color:var(--sub)}
+.kv .v{font-variant-numeric:tabular-nums;word-break:break-all}
+.bar{display:flex;gap:8px;margin:14px 14px 4px}
+button{flex:1;border:none;border-radius:12px;padding:11px 6px;font-size:13px;font-weight:600;color:#fff;background:var(--card2);border:1px solid var(--line)}
+button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45}
+#msg{padding:0 16px;font-size:12px;color:var(--sub);min-height:16px}
+.err{color:#f87171!important}
+.apk{display:flex;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.apk:last-child{border-bottom:none}
+.dot{width:9px;height:9px;border-radius:50%;background:#334155;flex:0 0 auto}
+.apk.sel .dot{background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 8px rgba(59,130,246,.7)}
+.apk .nm{flex:1;min-width:0;font-size:13px;font-weight:600;word-break:break-all}
+.apk .mt{font-size:11px;color:var(--sub);margin-top:2px;font-variant-numeric:tabular-nums}
+.pick{border:none;background:rgba(59,130,246,.16);color:#8ab4ff;font-size:12px;font-weight:600;padding:7px 12px;border-radius:9px;flex:0 0 auto;width:auto}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 14px}
+.t{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.t{cursor:pointer}
+.t img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;background:#111}
+.t.active{border-color:#3b82f6;box-shadow:0 0 0 1px #3b82f6 inset}
+.t .cap{font-size:10px;color:var(--sub);padding:5px 6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.foot{padding:14px 18px;font-size:11px;color:#5f6b7a;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <h1>背屏应用管理</h1>
+  <div class="sub">MiuiSubScreenUi.apk · MIUI14 原厂 1.4.16 · 含 7 张内置背屏息屏主题</div>
+</header>
+
+<div class="bar">
+  <button class="primary" id="btnToggle">加载中…</button>
+  <button id="btnRestart">重启背屏应用</button>
+  <button id="btnRef">刷新</button>
+</div>
+<div id="msg"></div>
+
+<h2>背屏管理与唤醒</h2>
+<div class="bar">
+  <button id="btnSettings">背屏设置</button>
+  <button id="btnAod">背屏样式（息屏）</button>
+  <button id="btnMain">唤醒背屏主界面</button>
+</div>
+
+<h2>当前状态</h2>
+<div class="card" id="status">读取中…</div>
+
+<h2>APK 版本（apks/ 目录）</h2>
+<div class="card" id="apks">加载中…</div>
+
+<h2>MIUI14 背屏主题 · 背屏息屏样式背景（点击切换）</h2>
+<div class="grid" id="themes"></div>
+
+<div class="foot">
+模块目录：<span id="moddir">/data/adb/modules/mi11u_subscreen_app</span><br>
+模块把选中的 APK 整文件 bind 到 /product/app/MiuiSubScreenUi/MiuiSubScreenUi.apk。<br>
+该 APK 是 platform 签名且 sharedUserId=android.uid.system，所以只能整包替换/切换版本，不能改包内资源后重签。
+</div>
+
+<script>
+const MOD="/data/adb/modules/mi11u_subscreen_app";
+const $=id=>document.getElementById(id);
+let busy=false;
+const THEMES=[
+  ["cactus","aod_bg_cactus.webp","仙人掌"],
+  ["ghost","aod_bg_ghost.webp","幽灵"],
+  ["spaceman","aod_bg_spaceman.webp","太空人"],
+  ["spirit","aod_bg_spirit.webp","精灵"],
+  ["succulent","aod_bg_succulent.webp","多肉"],
+  ["tree","aod_bg_tree.webp","树"],
+  ["imagebutterfly","butterfly.gif","蝴蝶"]
+];
+let currentTheme="";
+
+function hasBridge(){return typeof window.ksu!=="undefined"&&typeof ksu.exec==="function";}
+function kexec(cmd){
+  return new Promise((resolve,reject)=>{
+    if(!hasBridge()){reject(new Error("no ksu bridge"));return;}
+    const name="cb_"+Date.now()+"_"+Math.floor(Math.random()*1e6);
+    window[name]=(errno,stdout,stderr)=>{delete window[name];resolve({errno,stdout:stdout||"",stderr:stderr||""});};
+    try{ksu.exec(cmd,"{}",name);}catch(e){delete window[name];reject(e);}
+  });
+}
+function toast(t){try{if(hasBridge()&&typeof ksu.toast==="function")ksu.toast(t);}catch(e){} $("msg").textContent=t;$("msg").className="";}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function setBusy(b){busy=b;["btnToggle","btnRestart","btnRef","btnSettings","btnAod","btnMain"].forEach(i=>{const e=$(i);if(e)e.disabled=b;});}
+
+function renderThemes(){
+  $("themes").innerHTML=THEMES.map(([bg,f,n])=>
+    '<div class="t'+(bg===currentTheme?' active':'')+'" data-bg="'+bg+'">'+
+    '<img src="themes/'+f+'" alt=""><div class="cap">'+esc(n)+(bg===currentTheme?' ✓':'')+'</div></div>').join("");
+  $("themes").querySelectorAll(".t").forEach(el=>{
+    el.addEventListener("click",()=>switchTheme(el.dataset.bg));
+  });
+}
+
+async function switchTheme(bg){
+  if(busy)return;
+  if(bg===currentTheme){toast("当前已是该主题");return;}
+  setBusy(true);
+  const r=await kexec("sh "+MOD+"/theme.sh "+bg);
+  if(!/^OK/m.test(r.stdout)){toast("切换失败："+((r.stderr||r.stdout||"").slice(0,60)||r.errno));}
+  else toast("已切换到 "+bg+"（背屏应用已重启）");
+  await load();
+}
+
+async function load(){
+  setBusy(true);$("msg").textContent="";
+  if(!hasBridge()){
+    $("status").textContent="请在 ReSukiSU 管理器中打开本模块 WebUI";
+    $("apks").textContent="—";setBusy(false);return;
+  }
+  try{
+    const [st,ls,th]=await Promise.all([
+      kexec("sh "+MOD+"/manage.sh status"),
+      kexec("sh "+MOD+"/manage.sh list"),
+      kexec("sh "+MOD+"/theme.sh current")
+    ]);
+    const m=th.stdout.match(/"bg"\s*:\s*"([^"]*)"/);
+    currentTheme=m?m[1]:"";
+    const d={};st.stdout.split("\n").forEach(l=>{const i=l.indexOf(":");if(i>0)d[l.slice(0,i).trim()]=l.slice(i+1).trim();});
+    $("status").innerHTML=
+      '<div class="kv"><span class="k">选中的 APK</span><span class="v">'+esc(d["selected"]||"无")+'</span></div>'+
+      '<div class="kv"><span class="k">已挂载到系统</span><span class="v">'+esc(d["mounted"]||"?")+'</span></div>'+
+      '<div class="kv"><span class="k">模块状态</span><span class="v">'+esc(d["module"]||"?")+'</span></div>'+
+      '<div class="kv"><span class="k">目标 APK sha256</span><span class="v">'+esc(d["target-sha"]||"-")+'</span></div>'+
+      '<div class="kv"><span class="k">模块 APK sha256</span><span class="v">'+esc(d["apks-sha"]||"-")+'</span></div>'+
+      '<div class="kv"><span class="k">应用进程 pid</span><span class="v">'+esc(d["pkg-pid"]||"未运行")+'</span></div>';
+    $("btnToggle").textContent=(d["module"]==="enabled")?"已启用（点击停用）":"已停用（点击启用）";
+
+    const rows=ls.stdout.split("\n").filter(l=>l.trim());
+    $("apks").innerHTML=rows.map(l=>{
+      const t=l.trim();const sel=t[0]==="*";const rest=t.slice(1).trim();
+      const m=rest.match(/^(\S+)\s+(\S+)\s+(\S+)/)||[];
+      const name=m[1]||rest,sha=m[2]||"",sz=m[3]||"";
+      return '<div class="apk'+(sel?' sel':'')+'"><div class="dot"></div>'+
+        '<div class="nm">'+esc(name)+'<div class="mt">sha ' +esc(sha)+' · '+esc(sz)+'</div></div>'+
+        (sel?'<span class="pick" style="background:transparent;color:#22c55e">当前</span>':
+        '<button class="pick" data-apk="'+esc(name)+'">选用</button>')+'</div>';
+    }).join("")||'<div style="font-size:12px;color:#8b98a9">apks/ 为空</div>';
+    $("apks").querySelectorAll("button[data-apk]").forEach(b=>{
+      b.addEventListener("click",()=>act("select "+b.dataset.apk,"已切换到 "+b.dataset.apk));
+    });
+  }catch(e){
+    $("status").textContent="加载失败："+e.message;$("msg").textContent="加载失败";$("msg").className="err";
+  }
+  renderThemes();
+  setBusy(false);
+}
+
+async function act(cmd,msg){
+  if(busy)return;
+  setBusy(true);
+  const r=await kexec("sh "+MOD+"/manage.sh "+cmd);
+  if(r.errno!==0||/not found|failed/i.test(r.stderr||"")){toast("失败："+(r.stderr||r.errno));}
+  else toast(msg);
+  await load();
+}
+
+async function openUi(cmd,msg){
+  if(busy)return;
+  setBusy(true);
+  try{
+    const r=await kexec("sh "+MOD+"/manage.sh "+cmd);
+    if(r.errno!==0||/not found|failed/i.test(r.stderr||"")){
+      toast("失败："+((r.stderr||r.stdout||"").slice(0,60)||r.errno));
+      $("msg").className="err";
+    }else{
+      toast(msg);
+    }
+  }catch(e){
+    toast("失败："+e.message);
+    $("msg").className="err";
+  }finally{
+    setBusy(false);
+  }
+}
+
+$("btnSettings").addEventListener("click",()=>openUi("settings","已打开：背屏设置"));
+$("btnAod").addEventListener("click",()=>openUi("aod","已打开：背屏样式（息屏）"));
+$("btnMain").addEventListener("click",()=>openUi("main","已唤醒背屏主界面"));
+$("btnToggle").addEventListener("click",async()=>{
+  if(busy)return;
+  const r=await kexec("sh "+MOD+"/manage.sh status");
+  const enabled=/module: enabled/.test(r.stdout);
+  act(enabled?"off":"on",enabled?"已停用模块替换":"已启用模块替换");
+});
+$("btnRestart").addEventListener("click",()=>act("restart","已重启背屏应用"));
+$("btnRef").addEventListener("click",()=>{load();toast("已刷新");});
+load();
+</script>
+</body>
+</html>

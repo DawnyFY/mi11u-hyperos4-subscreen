@@ -1,0 +1,27 @@
+# Binaries & proprietary ROM artifacts (excluded from repo)
+*.apk
+*.so
+*.jar
+*.dex
+*.class
+*.img
+*.zip
+*.idsig
+*.jks
+*.keystore
+*.exe
+*.dll
+
+# Build & runtime outputs
+build/
+out/
+dist/
+__pycache__/
+*.pyc
+*.pyo
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.bak

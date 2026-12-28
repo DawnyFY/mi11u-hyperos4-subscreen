@@ -1,0 +1,6 @@
+id=mi11u_subscreen_app
+name=Mi 11 Ultra 背屏应用管理
+version=1.0
+versionCode=1
+author=aimod
+description=模块替换与管理 MiuiSubScreenUi.apk（默认 MIUI14 原厂 1.4.16，含 6 套内置背屏息屏主题）；apks/ 下可放多个版本，WebUI 切换
